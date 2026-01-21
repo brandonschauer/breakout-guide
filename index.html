@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Breakout Session Guide</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@1/css/pico.min.css">
+    <style>
+        :root { --spacing: 1rem; }
+        body { padding: var(--spacing); max-width: 600px; margin: 0 auto; }
+        .hidden { display: none; }
+        .share-card { border: 2px solid var(--primary); padding: 1rem; border-radius: 8px; margin-top: 1rem; }
+        .voice-hint { font-size: 0.85rem; color: var(--secondary); margin-top: -0.5rem; margin-bottom: 1rem; display: block; }
+        footer { margin-top: 3rem; font-size: 0.8rem; text-align: center; opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <hgroup>
+            <h1>Breakout Guide</h1>
+            <p>Capture your group's key insights below.</p>
+        </hgroup>
+    </header>
+
+    <main id="form-container">
+        <form id="breakoutForm">
+            <label for="q1">1. What is the core challenge your group identified?</label>
+            <small class="voice-hint">Tip: Tap the 🎙️ on your keyboard to dictate.</small>
+            <textarea id="q1" name="q1" placeholder="Type or dictate here..." required></textarea>
+
+            <label for="q2">2. What is one "quick win" solution?</label>
+            <textarea id="q2" name="q2" placeholder="Type or dictate here..." required></textarea>
+
+            <label for="q3">3. What is the most important takeaway for the full room?</label>
+            <textarea id="q3" name="q3" placeholder="Type or dictate here..." required></textarea>
+
+            <button type="submit" id="submitBtn">Save & Prepare Sharing</button>
+        </form>
+    </main>
+
+    <section id="share-section" class="hidden">
+        <div class="share-card">
+            <h3>✅ Insights Saved</h3>
+            <p>Your responses are ready. Choose how you'd like to share them with your team or yourself:</p>
+            
+            <button class="outline" onclick="handleShare('share')">📱 Smart Share (Text/WhatsApp/Slack)</button>
+            <button class="outline" onclick="handleShare('email')">✉️ Email Summary</button>
+            
+            <p><small><strong>Voice Note Tip:</strong> After the messaging app opens, you can tap the audio icon to add a voice recording to your text!</small></p>
+            
+            <a href="#" onclick="location.reload()">Reset form for a new session</a>
+        </div>
+    </section>
+
+    <footer>
+        Resilient Symposium Tool • v1.0 • Works Offline
+    </footer>
+
+    <script>
+        const form = document.getElementById('breakoutForm');
+        const formContainer = document.getElementById('form-container');
+        const shareSection = document.getElementById('share-section');
+
+        // 1. RESILIENCE: Auto-save to LocalStorage as they type
+        const inputs = ['q1', 'q2', 'q3'];
+        inputs.forEach(id => {
+            const el = document.getElementById(id);
+            // Load saved data
+            if (localStorage.getItem(id)) el.value = localStorage.getItem(id);
+            // Save on input
+            el.addEventListener('input', () => localStorage.setItem(id, el.value));
+        });
+
+        // 2. SUBMISSION LOGIC
+        form.addEventListener('submit', (e) => {
+	    e.preventDefault();
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.innerText = "Sending...";
+            submitBtn.disabled = true;
+
+            const payload = {
+                q1: document.getElementById('q1').value,
+                q2: document.getElementById('q2').value,
+                q3: document.getElementById('q3').value
+            };
+
+            // Send data to Google Sheets
+            fetch('https://script.google.com/macros/s/AKfycbxe4mQ9ghAaSIUjO1gTgDxzcQ6oVn1L9LHCndcnMp1tPhO1TjR066V1rJbQxbCJt1vG/exec', {
+                method: 'POST',
+                mode: 'no-cors', // Essential for Google Apps Script
+                body: JSON.stringify(payload)
+            })
+            .then(() => {
+                // Clear local storage and show share screen
+                localStorage.clear();
+                formContainer.classList.add('hidden');
+                shareSection.classList.remove('hidden');
+                window.scrollTo(0, 0);
+            })
+            .catch(err => {
+                alert("Network error. Please use the Share buttons below to save your notes!");
+                formContainer.classList.add('hidden');
+                shareSection.classList.remove('hidden');
+            });
+        });
+
+        // 3. NATIVE TRANSITION SHARING
+        function handleShare(type) {
+            const q1 = document.getElementById('q1').value;
+            const q2 = document.getElementById('q2').value;
+            const q3 = document.getElementById('q3').value;
+
+            const summaryText = `Breakout Insights:\n\n` +
+                                `Challenge: ${q1}\n\n` +
+                                `Solution: ${q2}\n\n` +
+                                `Takeaway: ${q3}`;
+
+            if (type === 'share' && navigator.share) {
+                // Uses the Native Share Sheet
+                navigator.share({
+                    title: 'My Breakout Notes',
+                    text: summaryText
+                }).catch(console.error);
+            } else {
+                // Fallback to Email (also handles SMS via mailto if needed, 
+                // but here specifically for Email)
+                const mailtoLink = `mailto:?subject=Symposium Breakout Notes&body=${encodeURIComponent(summaryText)}`;
+                window.location.href = mailtoLink;
+            }
+        }
+    </script>
+</body>
+</html>
